@@ -2,6 +2,7 @@
 // Turn reminders on/off for THIS browser or phone, send a test, and install the app.
 import { useEffect, useState } from 'react';
 import { saveSubscription, removeSubscription, sendTestReminder } from '@/app/pushActions';
+import { t as tx } from '@/lib/i18n';
 
 // The browser wants the public key as bytes, not text
 function keyToBytes(base64) {
@@ -10,7 +11,8 @@ function keyToBytes(base64) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
-export default function ReminderSetup() {
+export default function ReminderSetup({ lang = 'en' }) {
+  const L = (key, vars) => tx(lang, key, vars); // translate
   const [support, setSupport] = useState('checking'); // checking | ok | insecure | unsupported | ios-install
   const [on, setOn] = useState(false);
   const [permission, setPermission] = useState('default');
@@ -54,7 +56,7 @@ export default function ReminderSetup() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result !== 'granted') {
-        setMessage({ tone: 'error', text: 'Notifications are blocked. Allow them in your browser settings for this site, then try again.' });
+        setMessage({ tone: 'error', text: L('remBlockedMsg') });
         return;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -62,10 +64,10 @@ export default function ReminderSetup() {
       const res = await saveSubscription(sub.toJSON());
       if (res.error) throw new Error(res.error);
       setOn(true);
-      setMessage({ tone: 'ok', text: 'Reminders are on for this device.' });
+      setMessage({ tone: 'ok', text: L('remOnMsg') });
     } catch (e) {
       console.error(e);
-      setMessage({ tone: 'error', text: `Couldn't turn on reminders: ${e.message}` });
+      setMessage({ tone: 'error', text: L('remFail', { msg: e.message }) });
     } finally {
       setBusy(false);
     }
@@ -81,14 +83,14 @@ export default function ReminderSetup() {
     }
     setOn(false);
     setBusy(false);
-    setMessage({ tone: 'ok', text: 'Reminders are off for this device.' });
+    setMessage({ tone: 'ok', text: L('remOffMsg') });
   };
 
   const test = async () => {
     setBusy(true);
     const res = await sendTestReminder();
     setBusy(false);
-    setMessage(res.error ? { tone: 'error', text: res.error } : { tone: 'ok', text: 'Test sent. It should appear in a few seconds.' });
+    setMessage(res.error ? { tone: 'error', text: res.error } : { tone: 'ok', text: L('remTestSent') });
   };
 
   const install = async () => {
@@ -105,48 +107,48 @@ export default function ReminderSetup() {
       {/* ---------- REMINDERS ---------- */}
       <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Reminders on this device</h2>
+          <h2 className="text-xl font-semibold">{L('remOnDevice')}</h2>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'}`}>
-            {on ? '✓ On' : '○ Off'}
+            {on ? L('remOn') : L('remOff')}
           </span>
         </div>
 
         {support === 'insecure' && (
           <p className="rounded-xl bg-amber-100 p-3 text-amber-900">
-            Reminders need a secure address. They work at <strong>http://localhost:3000</strong> on this computer, and on phones after the app is online with https (Step 8).
+            {L('remInsecure')}
           </p>
         )}
         {support === 'ios-install' && (
           <p className="rounded-xl bg-sky-50 p-3 text-sky-900">
-            On iPhone: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>, open MedFam from the home screen, then come back here.
+            {L('remIos')}
           </p>
         )}
         {support === 'unsupported' && (
-          <p className="rounded-xl bg-amber-100 p-3 text-amber-900">This browser can't show reminders. Try Chrome or Edge.</p>
+          <p className="rounded-xl bg-amber-100 p-3 text-amber-900">{L('remUnsupported')}</p>
         )}
 
         {support === 'ok' && (
           <>
             <p className="text-stone-600">
-              You'll get a notification at each dose time, and an alert if a dose is missed for over an hour. Turn this on for every family phone that should be reminded.
+              {L('remExplain')}
             </p>
             {permission === 'denied' && (
               <p className="rounded-xl bg-red-100 p-3 text-red-800">
-                Notifications are blocked for this site. Click the 🔒 icon next to the address → Notifications → Allow, then reload.
+                {L('remBlocked')}
               </p>
             )}
             {on ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <button type="button" onClick={test} disabled={busy} className="min-h-14 rounded-2xl bg-sky-700 px-4 text-lg font-semibold text-white hover:bg-sky-800 disabled:opacity-60">
-                  Send a test reminder
+                  {L('remTest')}
                 </button>
                 <button type="button" onClick={turnOff} disabled={busy} className="min-h-14 rounded-2xl border border-stone-300 bg-white px-4 text-lg font-semibold hover:bg-stone-50 disabled:opacity-60">
-                  Turn off
+                  {L('remTurnOff')}
                 </button>
               </div>
             ) : (
               <button type="button" onClick={turnOn} disabled={busy} className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-sky-700 text-xl font-semibold text-white hover:bg-sky-800 disabled:opacity-60">
-                {busy ? 'Turning on…' : '🔔 Turn on reminders'}
+                {busy ? L('remTurningOn') : L('remTurnOn')}
               </button>
             )}
           </>
@@ -161,22 +163,22 @@ export default function ReminderSetup() {
 
       {/* ---------- INSTALL ---------- */}
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
-        <h2 className="text-xl font-semibold">Install MedFam</h2>
+        <h2 className="text-xl font-semibold">{L('installTitle')}</h2>
         {installed ? (
-          <p className="rounded-xl bg-emerald-100 p-3 text-emerald-900">✓ MedFam is installed on this device.</p>
+          <p className="rounded-xl bg-emerald-100 p-3 text-emerald-900">{L('installed')}</p>
         ) : installEvent ? (
           <button type="button" onClick={install} className="min-h-14 w-full rounded-2xl border border-stone-300 bg-white text-lg font-semibold hover:bg-stone-50">
-            📲 Install MedFam
+            {L('installBtn')}
           </button>
         ) : (
           <p className="text-stone-600">
-            Chrome/Edge: open the browser menu (⋮) → <strong>Install app</strong> or <strong>Add to Home screen</strong>. It opens full-screen with its own icon.
+            {L('installHow')}
           </p>
         )}
       </section>
 
       <p className="text-center text-sm text-stone-500">
-        Reminders come from the MedFam server, so it must be running (npm run dev). The browser can be closed but must not be fully quit.
+        {L('remServerNote')}
       </p>
     </div>
   );

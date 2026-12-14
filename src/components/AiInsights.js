@@ -1,7 +1,7 @@
 'use client';
 // "✨ AI insights" box on the member page.
 // Plain code counts the last 14 days -> AI explains the patterns in kind, simple words.
-import { useEffect, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { getAdherenceInsights } from '@/app/aiActions';
 
 const TEXT = {
@@ -29,16 +29,10 @@ const TEXT = {
 
 const ICON = { praise: '🌟', pattern: '📊', tip: '💡' };
 
-export default function AiInsights({ memberId }) {
-  const [lang, setLang] = useState('en');
+export default function AiInsights({ memberId, lang = 'en' }) {
   const [result, setResult] = useState(null);
   const [pending, startTransition] = useTransition();
 
-  // This page doesn't pass the language, so read the same cookie the language button saves
-  useEffect(() => {
-    const m = document.cookie.match(/(?:^|; )lang=(en|bn)/);
-    if (m) setLang(m[1]);
-  }, []);
   const tx = TEXT[lang];
 
   const load = () =>

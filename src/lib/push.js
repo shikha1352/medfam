@@ -22,7 +22,7 @@ export const pushConfigured = () => vapidDetails() !== null;
 // Reminder for a medicine -> only the devices of users who belong to THAT family
 export async function sendToFamily(familyId, payload) {
   const [subs] = await db.query(
-    `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+    `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth, ps.lang
        FROM push_subscriptions ps
        JOIN family_users fu ON fu.user_id = ps.user_id
       WHERE fu.family_id = ?`,
@@ -33,11 +33,12 @@ export async function sendToFamily(familyId, payload) {
 
 // Test notification -> only this user's own devices
 export async function sendToUser(userId, payload) {
-  const [subs] = await db.query('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?', [userId]);
+  const [subs] = await db.query('SELECT id, endpoint, p256dh, auth, lang FROM push_subscriptions WHERE user_id = ?', [userId]);
   return sendTo(subs, payload);
 }
 
-// payload: { title, body, url, tag }
+// payload: { title, body, url, tag }, or a function (lang) => payload,
+// so every phone gets the notification in ITS chosen language.
 async function sendTo(subs, payload) {
   const vapid = vapidDetails();
   if (!vapid) return { sent: 0, reason: 'VAPID keys missing' };
@@ -47,7 +48,7 @@ async function sendTo(subs, payload) {
       try {
         await sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify(payload),
+          JSON.stringify(typeof payload === 'function' ? payload(s.lang === 'bn' ? 'bn' : 'en') : payload),
           {
             TTL: 60 * 60, // if the phone is offline, keep trying for 1 hour
             vapidDetails: vapid, // proves the message comes from OUR server

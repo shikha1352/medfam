@@ -9,9 +9,10 @@ import { createMember } from '@/app/actions';
 import { Field, ChipGroup, SubmitButton } from './form';
 import { COLORS } from '@/lib/pattern';
 
-const COLOR_LABEL = { teal: 'Green', purple: 'Purple', coral: 'Orange', blue: 'Blue', pink: 'Pink', amber: 'Yellow' };
+import { t as tx } from '@/lib/i18n';
 
-export default function MemberForm() {
+export default function MemberForm({ lang = 'en' }) {
+  const L = (key, vars) => tx(lang, key, vars); // translate
   const [state, action, pending] = useActionState(createMember, {});
   const errors = state?.errors || {};
 
@@ -29,25 +30,25 @@ export default function MemberForm() {
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <Field label="Name" name="name" value={v.name} onChange={set('name')} placeholder="Nanu" error={errors.name} autoFocus />
-      <Field label="Relation (optional)" name="relation" value={v.relation} onChange={set('relation')} placeholder="Grandmother" />
-      <Field label="Age (optional)" name="age" value={v.age} onChange={set('age')} inputMode="numeric" placeholder="72" error={errors.age} />
+      <Field label={L('m_name')} name="name" value={v.name} onChange={set('name')} placeholder={L('m_namePh')} error={errors.name} autoFocus />
+      <Field label={L('m_relation')} name="relation" value={v.relation} onChange={set('relation')} placeholder={L('m_relationPh')} />
+      <Field label={L('m_age')} name="age" value={v.age} onChange={set('age')} inputMode="numeric" placeholder="72" error={errors.age} />
       <Field
-        label="Allergies (optional)"
+        label={L('m_allergies')}
         name="allergies"
         value={v.allergies}
         onChange={set('allergies')}
         placeholder="penicillin, sulfa"
-        hint="Separate with commas. We'll warn you if a new medicine matches."
+        hint={L('m_allergiesHint')}
       />
       <ChipGroup
-        legend="Colour (helps tell people apart)"
+        legend={L('m_colour')}
         name="color"
         value={v.color}
         onChange={(c) => setV({ ...v, color: c })}
-        options={COLORS.map((c) => ({ value: c, label: COLOR_LABEL[c] }))}
+        options={COLORS.map((c) => ({ value: c, label: L(`c_${c}`) }))}
       />
-      <SubmitButton pending={pending}>Save member</SubmitButton>
+      <SubmitButton pending={pending} pendingLabel={L('saving')}>{L('saveMember')}</SubmitButton>
     </form>
   );
 }

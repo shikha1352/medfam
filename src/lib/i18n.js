@@ -1,3 +1,5 @@
+import { moreEn, moreBn } from './i18n-more';
+
 // All text in English and Bangla. Used by server pages AND browser components.
 // Usage: t(lang, 'takenOf', { taken: 2, total: 3 })  ->  "2 of 3 taken" / "৩টির মধ্যে ২টি খাওয়া হয়েছে"
 
@@ -113,7 +115,7 @@ const bn = {
   switchLangLabel: 'ইংরেজিতে দেখুন',
 };
 
-const DICT = { en, bn };
+const DICT = { en: { ...en, ...moreEn }, bn: { ...bn, ...moreBn } };
 export const LANGS = ['en', 'bn'];
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -123,7 +125,7 @@ export function bnDigits(value) {
 
 // Translate a key, fill in {placeholders}. Numbers become Bangla digits in Bangla.
 export function t(lang, key, vars = {}) {
-  let text = DICT[lang]?.[key] ?? en[key] ?? key;
+  let text = DICT[lang]?.[key] ?? DICT.en[key] ?? key;
   for (const [k, v] of Object.entries(vars)) {
     text = text.replaceAll(`{${k}}`, lang === 'bn' && typeof v === 'number' ? bnDigits(v) : v);
   }
@@ -153,3 +155,10 @@ export function formatAmount(lang, dose, form) {
 export function formatDate(lang, date = new Date()) {
   return date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+
+// Plain medicine type name: "Tablet" / "ট্যাবলেট"
+export const formName = (lang, form) => t(lang, `f_${form}`);
+// Role name: "caregiver" / "দেখাশোনাকারী"
+export const roleName = (lang, role) => t(lang, `role_${role}`);
+// Numbers in Bangla digits when the page is in Bangla
+export const num = (lang, n) => (lang === 'bn' ? bnDigits(n) : String(n));

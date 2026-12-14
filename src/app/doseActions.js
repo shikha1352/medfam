@@ -1,6 +1,7 @@
 'use server';
 // Server actions for the dose page: mark taken / skipped, and undo.
 import { db } from '@/lib/db';
+import { serverT } from '@/lib/lang';
 import { requireAction } from '@/lib/auth';
 import { todayKey } from '@/lib/doses';
 import { normaliseTime } from '@/lib/pattern';
@@ -9,13 +10,14 @@ import { normaliseTime } from '@/lib/pattern';
 // MARK a dose as 'taken' or 'skipped' (today only)
 // ---------------------------------------------------------------
 export async function markDose(medId, time, status) {
+  const tr = await serverT(); // error messages in the visitor's language
   // Who is asking, in which family, and may they change things?
   const { ctx, error: denied } = await requireAction('caregiver');
   if (denied) return { error: denied };
-  if (!['taken', 'skipped'].includes(status)) return { error: 'Unknown action' };
+  if (!['taken', 'skipped'].includes(status)) return { error: tr('e_unknown') };
   const t = normaliseTime(time);
   const id = Number(medId);
-  if (!t || !Number.isInteger(id)) return { error: 'This dose was not found' };
+  if (!t || !Number.isInteger(id)) return { error: tr('e_doseNotFound') };
   const today = todayKey();
 
   // Is this a real, active dose for today?
@@ -30,7 +32,7 @@ export async function markDose(medId, time, status) {
         AND (d.days IS NULL OR ? < DATE_ADD(d.start_date, INTERVAL d.days DAY))`,
     [t, id, ctx.family.id, today, today]
   );
-  if (!med) return { error: 'This dose is not scheduled for today' };
+  if (!med) return { error: tr('e_notToday') };
 
   const conn = await db.getConnection();
   try {
@@ -52,9 +54,9 @@ export async function markDose(medId, time, status) {
     return { ok: true, eventId: result.insertId, status, markedAt: ev?.markedAt };
   } catch (e) {
     await conn.rollback();
-    if (e.code === 'ER_DUP_ENTRY') return { error: 'Someone already marked this dose. Go back and refresh.' };
+    if (e.code === 'ER_DUP_ENTRY') return { error: tr('e_alreadyMarked') };
     console.error(e);
-    return { error: "Couldn't save. Check that MySQL is running and try again." };
+    return { error: tr('e_save') };
   } finally {
     conn.release();
   }
@@ -64,6 +66,7 @@ export async function markDose(medId, time, status) {
 // UNDO: delete today's event and give the stock back
 // ---------------------------------------------------------------
 export async function undoDose(eventId) {
+  const tr = await serverT(); // error messages in the visitor's language
   // Who is asking, in which family, and may they change things?
   const { ctx, error: denied } = await requireAction('caregiver');
   if (denied) return { error: denied };
@@ -78,7 +81,7 @@ export async function undoDose(eventId) {
       WHERE e.id = ? AND e.dose_date = ? AND m.family_id = ?`,
     [id, today, ctx.family.id]
   );
-  if (!ev) return { error: 'Only today\'s doses can be undone' };
+  if (!ev) return { error: tr('e_undoToday') };
 
   const conn = await db.getConnection();
   try {
@@ -92,7 +95,7 @@ export async function undoDose(eventId) {
   } catch (e) {
     await conn.rollback();
     console.error(e);
-    return { error: "Couldn't undo. Try again." };
+    return { error: tr('e_undo') };
   } finally {
     conn.release();
   }

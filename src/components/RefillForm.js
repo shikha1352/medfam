@@ -3,8 +3,9 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { refillMedicine } from '@/app/memberActions';
+import { t } from '@/lib/i18n';
 
-export default function RefillForm({ medId, medName }) {
+export default function RefillForm({ medId, medName, lang = 'en' }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -26,7 +27,7 @@ export default function RefillForm({ medId, medName }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl border border-stone-300 bg-white px-4 font-semibold hover:bg-stone-50">
-        ＋ Bought more
+        {t(lang, 'boughtMore')}
       </button>
     );
   }
@@ -35,7 +36,7 @@ export default function RefillForm({ medId, medName }) {
   return (
     <form onSubmit={save} className="flex w-full flex-wrap items-end gap-2">
       <div className="flex-1">
-        <label htmlFor={inputId} className="block text-sm text-stone-600">How many {medName} did you buy?</label>
+        <label htmlFor={inputId} className="block text-sm text-stone-600">{t(lang, 'howManyBought', { name: medName })}</label>
         <input
           id={inputId}
           inputMode="numeric"
@@ -48,10 +49,10 @@ export default function RefillForm({ medId, medName }) {
         />
       </div>
       <button type="submit" disabled={pending} className="h-11 rounded-xl bg-sky-700 px-4 font-semibold text-white disabled:opacity-60">
-        {pending ? 'Saving…' : 'Add'}
+        {pending ? t(lang, 'saving') : t(lang, 'add')}
       </button>
       <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-xl border border-stone-300 bg-white px-4 font-semibold">
-        Cancel
+        {t(lang, 'cancel')}
       </button>
       {error && <p role="alert" className="w-full text-sm font-medium text-red-700">{error}</p>}
     </form>

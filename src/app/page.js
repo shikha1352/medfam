@@ -5,7 +5,7 @@ import { connection } from 'next/server';
 import { getMembers, getTodayDoses, getRefillAlerts } from '@/lib/queries';
 import { summarise, appNow } from '@/lib/doses';
 import { getLang } from '@/lib/lang';
-import { t, formatTime, formatDate } from '@/lib/i18n';
+import { t, formatTime, formatDate, roleName } from '@/lib/i18n';
 import { Avatar, StatusPill } from '@/components/ui';
 import AutoRefresh from '@/components/AutoRefresh';
 import { requirePage } from '@/lib/pageAuth';
@@ -47,15 +47,15 @@ async function TodayContent() {
       {/* Demo visitors see what a demo is: their own copy, deleted after 24 hours */}
       {ctx.user.isDemo ? (
         <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-violet-950">
-          <p className="font-semibold">✨ Your private demo</p>
-          <p className="text-sm">Try anything: mark doses, add or delete medicines, scan a prescription. Only you see this copy, and it is deleted after 24 hours. Please don't enter real health information.</p>
+          <p className="font-semibold">{t(lang, 'demoTitle')}</p>
+          <p className="text-sm">{t(lang, 'demoBody')}</p>
         </div>
       ) : null}
       <div>
         <p className="text-stone-500">{formatDate(lang, appNow())}</p>
         <h1 className="text-3xl font-bold">{t(lang, 'familyToday')}</h1>
         <Link href="/family" className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full bg-white px-3 text-sm font-semibold text-sky-800 ring-1 ring-stone-200 hover:bg-sky-50">
-          👪 {ctx.family.name} · {ctx.role}
+          👪 {t(lang, 'familyPill', { family: ctx.family.name, role: roleName(lang, ctx.role) })}
         </Link>
       </div>
 
@@ -89,8 +89,8 @@ async function TodayContent() {
         <h2 id="family-title" className="text-lg font-semibold">{t(lang, 'everyone')}</h2>
         {members.length === 0 && (
           <div className="rounded-2xl bg-sky-50 p-4 text-sky-900">
-            <p className="font-semibold">Start your family list</p>
-            <p>Add the people whose medicines you manage, then add their medicines.</p>
+            <p className="font-semibold">{t(lang, 'startList')}</p>
+            <p>{t(lang, 'startListBody')}</p>
           </div>
         )}
         {summaries.map(({ member, total, taken, missed, overall, next }) => {

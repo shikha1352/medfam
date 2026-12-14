@@ -63,14 +63,14 @@ export function ChipGroup({ legend, name, options, value, onChange, error }) {
   );
 }
 
-export function SubmitButton({ pending, children }) {
+export function SubmitButton({ pending, children, pendingLabel = 'Saving…' }) {
   return (
     <button
       type="submit"
       disabled={pending}
       className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-sky-700 px-4 text-xl font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
     >
-      {pending ? 'Saving…' : children}
+      {pending ? pendingLabel : children}
     </button>
   );
 }

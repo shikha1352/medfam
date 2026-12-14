@@ -9,7 +9,7 @@ import { markDose, undoDose } from '@/app/doseActions';
 import { snoozeDose } from '@/app/pushActions';
 import { t, formatTime } from '@/lib/i18n';
 
-export default function DoseActions({ lang = 'en', medId, time, initialStatus, initialEventId, initialMarkedAt, canMark, speakText }) {
+export default function DoseActions({ lang = 'en', medId, time, initialStatus, initialEventId, initialMarkedAt, canMark, viewOnly, speakText }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState(initialStatus);
@@ -78,7 +78,9 @@ export default function DoseActions({ lang = 'en', medId, time, initialStatus, i
         {laterNote && !done && <p className="rounded-xl bg-sky-50 p-3 text-sky-900">{laterNote}</p>}
       </div>
 
-      {!canMark ? (
+      {viewOnly ? (
+        <p className="rounded-xl bg-stone-200 p-3 text-center text-stone-700">{t(lang, 'viewOnlyShort')}</p>
+      ) : !canMark ? (
         <p className="rounded-xl bg-stone-200 p-3 text-center text-stone-700">{t(lang, 'notToday')}</p>
       ) : done ? (
         <div className="space-y-3">

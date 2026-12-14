@@ -78,7 +78,8 @@ async function DoseContent({ params }) {
             initialStatus={dose.status}
             initialEventId={dose.eventId}
             initialMarkedAt={dose.markedAt}
-            canMark={dose.activeToday && canEdit(ctx.role)}
+            canMark={dose.activeToday}
+            viewOnly={!canEdit(ctx.role)}
             speakText={speakText}
           />
         </div>

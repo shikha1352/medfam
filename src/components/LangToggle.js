@@ -3,6 +3,7 @@
 // then asks the server to redraw the page in the new language.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { saveSubscription } from '@/app/pushActions';
 
 function readLang() {
   const match = document.cookie.match(/(?:^|; )lang=(en|bn)/);
@@ -24,7 +25,15 @@ export default function LangToggle() {
     document.cookie = `lang=${next}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.lang = next;
     setLang(next);
-    router.refresh();
+    window.dispatchEvent(new Event('medfam-lang')); // small client parts (Back link) update too
+    router.refresh(); // server parts are drawn again in the new language
+    // Reminders on this device should also arrive in the new language
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then(async (reg) => {
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub) saveSubscription(sub.toJSON());
+      }).catch(() => {});
+    }
   };
 
   return (

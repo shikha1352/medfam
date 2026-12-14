@@ -7,13 +7,11 @@ import {
 } from '@/app/authActions';
 import { Field, SubmitButton } from './form';
 
-const ROLE_HELP = {
-  admin: 'Admin: everything, plus invite people and change roles',
-  caregiver: 'Caregiver: add medicines, mark doses',
-  viewer: 'Viewer: can only look',
-};
+import { t as tx, roleName } from '@/lib/i18n';
 
-function FormBox({ action, label, fieldName, fieldLabel, placeholder, button }) {
+const ROLES = ['admin', 'caregiver', 'viewer'];
+
+function FormBox({ action, label, fieldName, fieldLabel, placeholder, button, savingLabel }) {
   const [state, run, pending] = useActionState(action, {});
   const [value, setValue] = useState('');
   const submit = (e) => {
@@ -25,12 +23,13 @@ function FormBox({ action, label, fieldName, fieldLabel, placeholder, button }) 
     <form onSubmit={submit} className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4" noValidate>
       <p className="font-semibold">{label}</p>
       <Field label={fieldLabel} name={fieldName} value={value} onChange={(e) => setValue(e.target.value)} placeholder={placeholder} error={state?.error} />
-      <SubmitButton pending={pending}>{button}</SubmitButton>
+      <SubmitButton pending={pending} pendingLabel={savingLabel}>{button}</SubmitButton>
     </form>
   );
 }
 
-export default function FamilyPanel({ ctx, people }) {
+export default function FamilyPanel({ ctx, people, lang = 'en' }) {
+  const L = (key, vars) => tx(lang, key, vars); // translate
   const router = useRouter();
   const [pending, start] = useTransition();
   const [code, setCode] = useState(ctx.family?.inviteCode || '');
@@ -53,19 +52,19 @@ export default function FamilyPanel({ ctx, people }) {
       {ctx.family && (
         <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4">
           <h2 className="text-xl font-semibold">👪 {ctx.family.name}</h2>
-          <p className="text-stone-600">You are <strong>{ctx.role}</strong> here.</p>
+          <p className="text-stone-600">{L('youAre', { role: roleName(lang, ctx.role) })}</p>
 
           {/* People in this family */}
           <ul className="divide-y divide-stone-200">
             {people.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{p.name}{p.id === ctx.user.id && ' (you)'}</p>
+                  <p className="font-semibold">{p.name}{p.id === ctx.user.id && ` ${L('you')}`}</p>
                   <p className="truncate text-sm text-stone-500">{p.email}</p>
                 </div>
                 {admin && p.id !== ctx.user.id ? (
                   <>
-                    <label className="sr-only" htmlFor={`role-${p.id}`}>Role for {p.name}</label>
+                    <label className="sr-only" htmlFor={`role-${p.id}`}>{L('roleFor', { name: p.name })}</label>
                     <select
                       id={`role-${p.id}`}
                       value={p.role}
@@ -73,9 +72,7 @@ export default function FamilyPanel({ ctx, people }) {
                       onChange={(e) => run(() => setRole(p.id, e.target.value))}
                       className="h-11 rounded-xl border border-stone-300 bg-white px-2"
                     >
-                      <option value="admin">admin</option>
-                      <option value="caregiver">caregiver</option>
-                      <option value="viewer">viewer</option>
+                      {ROLES.map((r) => <option key={r} value={r}>{roleName(lang, r)}</option>)}
                     </select>
                     <button
                       type="button"
@@ -83,31 +80,31 @@ export default function FamilyPanel({ ctx, people }) {
                       onClick={() => run(() => removeFromFamily(p.id))}
                       className="h-11 rounded-xl border border-red-300 px-3 font-semibold text-red-700 hover:bg-red-50"
                     >
-                      Remove
+                      {L('remove')}
                     </button>
                   </>
                 ) : (
-                  <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold">{p.role}</span>
+                  <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold">{roleName(lang, p.role)}</span>
                 )}
               </li>
             ))}
           </ul>
           <ul className="text-sm text-stone-500">
-            {Object.values(ROLE_HELP).map((r) => <li key={r}>• {r}</li>)}
+            {ROLES.map((r) => <li key={r}>• {L(`help_${r}`)}</li>)}
           </ul>
 
           {/* Invite */}
           {admin && (
             <div className="space-y-2 rounded-xl bg-sky-50 p-3 text-sky-950">
-              <p className="font-semibold">Invite family members</p>
-              <p>Invite code: <strong className="font-mono text-lg tracking-widest">{code}</strong></p>
+              <p className="font-semibold">{L('inviteTitle')}</p>
+              <p>{L('inviteCodeIs')} <strong className="font-mono text-lg tracking-widest">{code}</strong></p>
               {inviteLink && (
                 <button
                   type="button"
-                  onClick={() => navigator.clipboard?.writeText(inviteLink).then(() => setMsg('Invite link copied.'))}
+                  onClick={() => navigator.clipboard?.writeText(inviteLink).then(() => setMsg(L('inviteCopied')))}
                   className="min-h-11 rounded-xl bg-sky-700 px-4 font-semibold text-white"
                 >
-                  Copy invite link
+                  {L('copyInvite')}
                 </button>
               )}
               <button
@@ -116,9 +113,9 @@ export default function FamilyPanel({ ctx, people }) {
                 onClick={() => start(async () => { const r = await newInvite(); if (r.code) setCode(r.code); else setMsg(r.error); })}
                 className="ml-2 min-h-11 rounded-xl border border-sky-300 bg-white px-4 font-semibold"
               >
-                New code
+                {L('newCode')}
               </button>
-              <p className="text-sm">People who join with this code start as caregivers. A new code stops the old one from working.</p>
+              <p className="text-sm">{L('inviteNote')}</p>
             </div>
           )}
         </section>
@@ -129,7 +126,7 @@ export default function FamilyPanel({ ctx, people }) {
       {/* Switch family */}
       {ctx.families.length > 1 && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Your families</h2>
+          <h2 className="text-lg font-semibold">{L('yourFamilies')}</h2>
           {ctx.families.map((f) => (
             <button
               key={f.id}
@@ -141,21 +138,21 @@ export default function FamilyPanel({ ctx, people }) {
               }`}
             >
               <span>{f.name}</span>
-              <span className="text-sm text-stone-500">{f.id === ctx.family?.id ? '✓ Open' : f.role}</span>
+              <span className="text-sm text-stone-500">{f.id === ctx.family?.id ? L('openNow') : roleName(lang, f.role)}</span>
             </button>
           ))}
         </section>
       )}
 
-      <FormBox action={joinFamily} label="Join another family" fieldName="code" fieldLabel="Invite code" placeholder="K7QM2XPA" button="Join family" />
-      <FormBox action={createFamily} label="Start a new family" fieldName="name" fieldLabel="Family name" placeholder="Rahman family" button="Create family" />
+      <FormBox action={joinFamily} label={L('joinTitle')} fieldName="code" fieldLabel={L('inviteCode')} placeholder="K7QM2XPA" button={L('joinBtn')} savingLabel={L('saving')} />
+      <FormBox action={createFamily} label={L('newFamilyTitle')} fieldName="name" fieldLabel={L('familyName')} placeholder={L('familyNamePh')} button={L('createFamilyBtn')} savingLabel={L('saving')} />
 
       <button
         type="button"
         onClick={() => start(() => logout())}
         className="min-h-12 w-full rounded-2xl border border-stone-300 bg-white font-semibold hover:bg-stone-50"
       >
-        Log out ({ctx.user.email})
+        {L('logout', { email: ctx.user.email })}
       </button>
     </div>
   );

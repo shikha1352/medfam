@@ -13,6 +13,7 @@ import { promisify } from 'util';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { db } from './db';
+import { serverT } from './lang';
 
 const scrypt = promisify(crypto.scrypt);
 export const SESSION_COOKIE = 'medfam_session';
@@ -108,10 +109,11 @@ export const isAdmin = (role) => role === 'admin';
 // For server actions: returns the context, or an { error } to send back to the form
 export async function requireAction(minRole = 'viewer') {
   const ctx = await getContext();
-  if (!ctx) return { error: 'Please log in again.' };
-  if (!ctx.family) return { error: 'Create or join a family first.' };
+  const tr = await serverT();
+  if (!ctx) return { error: tr('e_login') };
+  if (!ctx.family) return { error: tr('e_noFamily') };
   if ((RANK[ctx.role] || 0) < RANK[minRole]) {
-    return { error: minRole === 'admin' ? 'Only the family admin can do this.' : 'You have view-only access in this family.' };
+    return { error: minRole === 'admin' ? tr('e_adminOnly') : tr('viewOnlyShort') };
   }
   return { ctx };
 }

@@ -4,6 +4,7 @@
 // we validate everything again here, even if the form already checked it.
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
+import { serverT } from '@/lib/lang';
 import { requireAction } from '@/lib/auth';
 import { todayKey } from '@/lib/doses';
 import { normaliseTime, FORMS, LABELS, COLORS } from '@/lib/pattern';
@@ -12,10 +13,10 @@ import { normaliseTime, FORMS, LABELS, COLORS } from '@/lib/pattern';
 const text = (formData, key) => String(formData.get(key) ?? '').trim();
 
 // Helper: optional whole number within a range. Returns { value } or { error }
-function optionalInt(raw, min, max, label) {
+function optionalInt(raw, min, max, label, tr) {
   if (raw === '') return { value: null };
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < min || n > max) return { error: `${label} must be a whole number from ${min} to ${max}` };
+  if (!Number.isInteger(n) || n < min || n > max) return { error: tr('e_wholeRange', { label, min, max }) };
   return { value: n };
 }
 
@@ -23,6 +24,7 @@ function optionalInt(raw, min, max, label) {
 // ADD FAMILY MEMBER
 // ---------------------------------------------------------------
 export async function createMember(prevState, formData) {
+  const tr = await serverT(); // error messages in the visitor's language
   // Who is asking, in which family, and may they change things?
   const { ctx, error: denied } = await requireAction('caregiver');
   if (denied) return { errors: { name: denied } };
@@ -32,9 +34,9 @@ export async function createMember(prevState, formData) {
   const color = COLORS.includes(text(formData, 'color')) ? text(formData, 'color') : 'teal';
 
   const errors = {};
-  if (!name) errors.name = 'Enter a name';
-  else if (name.length > 80) errors.name = 'Keep the name under 80 letters';
-  const age = optionalInt(text(formData, 'age'), 0, 120, 'Age');
+  if (!name) errors.name = tr('e_name');
+  else if (name.length > 80) errors.name = tr('e_nameLong', { n: 80 });
+  const age = optionalInt(text(formData, 'age'), 0, 120, tr('l_age'), tr);
   if (age.error) errors.age = age.error;
 
   if (Object.keys(errors).length > 0) return { errors };
@@ -52,6 +54,7 @@ export async function createMember(prevState, formData) {
 // ADD MEDICINE
 // ---------------------------------------------------------------
 export async function createMedicine(prevState, formData) {
+  const tr = await serverT(); // error messages in the visitor's language
   // Who is asking, in which family, and may they change things?
   const { ctx, error: denied } = await requireAction('caregiver');
   if (denied) return { errors: { form: denied } };
@@ -67,20 +70,20 @@ export async function createMedicine(prevState, formData) {
 
   // ----- 1. Validation (is the input correct?) -----
   const errors = {};
-  if (!name) errors.name = 'Enter the medicine name';
-  else if (name.length > 100) errors.name = 'Keep the name under 100 letters';
-  if (times.length === 0) errors.times = 'Pick at least one time';
+  if (!name) errors.name = tr('e_medName');
+  else if (name.length > 100) errors.name = tr('e_nameLong', { n: 100 });
+  if (times.length === 0) errors.times = tr('e_pickTime');
 
   const dose = Number(text(formData, 'dose') || 1);
-  if (!(dose > 0 && dose <= 10)) errors.dose = 'Units per dose must be between 0.5 and 10';
+  if (!(dose > 0 && dose <= 10)) errors.dose = tr('e_dose');
 
-  const days = optionalInt(text(formData, 'days'), 1, 365, 'Course length');
+  const days = optionalInt(text(formData, 'days'), 1, 365, tr('l_course'), tr);
   if (days.error) errors.days = days.error;
-  const stock = optionalInt(text(formData, 'stock'), 0, 10000, 'Stock');
+  const stock = optionalInt(text(formData, 'stock'), 0, 10000, tr('l_stock'), tr);
   if (stock.error) errors.stock = stock.error;
 
   const [[member]] = await db.query('SELECT id, name, allergies FROM members WHERE id = ? AND family_id = ?', [memberId, ctx.family.id]);
-  if (!member) errors.memberId = 'Choose who this medicine is for';
+  if (!member) errors.memberId = tr('e_chooseMember');
 
   if (Object.keys(errors).length > 0) return { errors };
 
@@ -93,12 +96,12 @@ export async function createMedicine(prevState, formData) {
       [memberId, name]
     );
     if (dupes.length > 0) {
-      warnings.push(`${member.name} already has ${name}. Adding it twice could mean a double dose.`);
+      warnings.push(tr('w_duplicate', { member: member.name, med: name }));
     }
     const allergyList = (member.allergies || '').toLowerCase().split(',').map((a) => a.trim()).filter(Boolean);
     const lower = name.toLowerCase();
     if (allergyList.some((a) => lower.includes(a) || a.includes(lower))) {
-      warnings.push(`${name} may match ${member.name}'s allergy (${member.allergies}). Ask a doctor or pharmacist first.`);
+      warnings.push(tr('w_allergy', { med: name, member: member.name, allergies: member.allergies }));
     }
     if (warnings.length > 0) return { warnings };
   }
@@ -122,7 +125,7 @@ export async function createMedicine(prevState, formData) {
   } catch (e) {
     await conn.rollback();
     console.error(e);
-    return { errors: { form: "Couldn't save. Check that MySQL is running and try again." } };
+    return { errors: { form: tr('e_save') } };
   } finally {
     conn.release();
   }

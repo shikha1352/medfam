@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { db } from '@/lib/db';
 import { getContext } from '@/lib/auth';
+import { getLang } from '@/lib/lang';
+import { t } from '@/lib/i18n';
 import BackLink from '@/components/BackLink';
 import FamilyPanel from '@/components/FamilyPanel';
 
@@ -13,7 +15,6 @@ export default function FamilyPage() {
   return (
     <div className="space-y-4">
       <BackLink />
-      <h1 className="text-3xl font-bold">Family</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-stone-200" />}>
         <FamilyContent />
       </Suspense>
@@ -23,7 +24,7 @@ export default function FamilyPage() {
 
 async function FamilyContent() {
   await connection();
-  const ctx = await getContext();
+  const [ctx, lang] = await Promise.all([getContext(), getLang()]);
   if (!ctx) redirect('/login');
 
   let people = [];
@@ -44,5 +45,10 @@ async function FamilyContent() {
     family: ctx.family && { id: ctx.family.id, name: ctx.family.name, inviteCode: ctx.role === 'admin' ? ctx.family.inviteCode : null },
     role: ctx.role,
   };
-  return <FamilyPanel ctx={safeCtx} people={people} />;
+  return (
+    <div className="space-y-4" lang={lang}>
+      <h1 className="text-3xl font-bold">{t(lang, 'familyTitle')}</h1>
+      <FamilyPanel ctx={safeCtx} people={people} lang={lang} />
+    </div>
+  );
 }

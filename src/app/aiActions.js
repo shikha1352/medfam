@@ -44,7 +44,7 @@ export async function explainMedicine(medName, lang = 'en') {
   if (denied) return { error: denied };
   lang = lang === 'bn' ? 'bn' : 'en';
   const name = cleanText(medName, 100);
-  if (!name) return { error: 'No medicine name' };
+  if (!name) return { error: lang === 'bn' ? 'ওষুধের নাম নেই' : 'No medicine name' };
   const key = name.toLowerCase();
 
   // 1. Already explained before? Use the saved answer (fast + saves free AI quota)

@@ -6,7 +6,8 @@
 import { db } from './db';
 import { getTodayDoses } from './queries';
 import { sendToFamily, pushConfigured } from './push';
-import { toMinutes, prettyTime, todayKey, appNow } from './doses';
+import { toMinutes, todayKey, appNow } from './doses';
+import { t, formatTime, formatAmount } from './i18n';
 
 const pad = (n) => String(n).padStart(2, '0');
 const nowLocal = (d = appNow()) => `${todayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -32,22 +33,22 @@ export async function checkReminders() {
 
     // 1. On time (within the first 30 minutes, so a server restart doesn't send old ones)
     if (d.status === 'due' && late >= 0 && late <= 30 && (await firstTime(d.medId, d.date ?? todayKey(), d.time, 'due'))) {
-      await sendToFamily(d.familyId, {
+      await sendToFamily(d.familyId, (lang) => ({
         title: `💊 ${d.memberName}: ${d.medName}`,
-        body: `${prettyTime(d.time)} · ${Number(d.dose)} ${d.form}. Tap to mark as taken.`,
+        body: t(lang, 'n_dueBody', { time: formatTime(lang, d.time), amount: formatAmount(lang, d.dose, d.form) }),
         url,
         tag: `due-${d.key}`,
-      });
+      }));
     }
 
     // 2. Missed (only within 90 minutes of the dose time)
     if (d.status === 'missed' && late <= 90 && (await firstTime(d.medId, d.date ?? todayKey(), d.time, 'missed'))) {
-      await sendToFamily(d.familyId, {
-        title: `⚠ Missed: ${d.memberName}`,
-        body: `${d.medName} at ${prettyTime(d.time)} was not marked. Please check on ${d.memberName}.`,
+      await sendToFamily(d.familyId, (lang) => ({
+        title: t(lang, 'n_missedTitle', { member: d.memberName }),
+        body: t(lang, 'n_missedBody', { med: d.medName, time: formatTime(lang, d.time), member: d.memberName }),
         url,
         tag: `missed-${d.key}`,
-      });
+      }));
     }
   }
 
@@ -66,12 +67,12 @@ export async function checkReminders() {
   for (const s of snoozes) {
     await db.query('DELETE FROM snoozes WHERE id = ?', [s.id]);
     if (Number(s.done) > 0) continue; // already taken or skipped
-    await sendToFamily(s.familyId, {
-      title: `💊 Reminder: ${s.memberName}`,
-      body: `${s.medName} (${prettyTime(s.time)} dose). Tap to mark as taken.`,
+    await sendToFamily(s.familyId, (lang) => ({
+      title: t(lang, 'n_snoozeTitle', { member: s.memberName }),
+      body: t(lang, 'n_snoozeBody', { med: s.medName, time: formatTime(lang, s.time) }),
       url: `/dose/${s.medId}/${s.time.replace(':', '')}`,
       tag: `snooze-${s.medId}-${s.time}`,
-    });
+    }));
   }
 }
 

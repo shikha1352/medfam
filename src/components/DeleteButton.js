@@ -3,8 +3,9 @@
 // and we say exactly what will be lost. (Compare: marking a dose uses Undo instead.)
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { t } from '@/lib/i18n';
 
-export default function DeleteButton({ action, id, label, warning }) {
+export default function DeleteButton({ action, id, label, warning, lang = 'en' }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState(null);
@@ -40,7 +41,7 @@ export default function DeleteButton({ action, id, label, warning }) {
           disabled={pending}
           className="min-h-11 flex-1 rounded-xl bg-red-700 px-4 font-semibold text-white hover:bg-red-800 disabled:opacity-60"
         >
-          {pending ? 'Deleting…' : 'Yes, delete'}
+          {pending ? t(lang, 'deleting') : t(lang, 'yesDelete')}
         </button>
         <button
           type="button"
@@ -48,7 +49,7 @@ export default function DeleteButton({ action, id, label, warning }) {
           autoFocus
           className="min-h-11 flex-1 rounded-xl border border-stone-300 bg-white px-4 font-semibold text-stone-800"
         >
-          Cancel
+          {t(lang, 'cancel')}
         </button>
       </div>
     </div>
