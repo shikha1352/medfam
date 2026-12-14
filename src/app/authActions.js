@@ -6,6 +6,7 @@ import {
   hashPassword, verifyPassword, startSession, endSession, setActiveFamily,
   getContext, requireAction, newInviteCode,
 } from '@/lib/auth';
+import { createDemoSandbox, cleanupOldDemos } from '@/lib/demo';
 
 const text = (fd, k) => String(fd.get(k) ?? '').trim();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -86,12 +87,23 @@ export async function login(prev, fd) {
   redirect(safeNext(fd.get('next')));
 }
 
-// "Try the demo" for recruiters/visitors: logs into the shared demo account
+// "Try the demo": every visitor gets their OWN private demo family (a sandbox),
+// so nobody can change or delete another visitor's demo. Old sandboxes (24 h+) are cleaned up here.
 export async function loginDemo() {
   if (process.env.DEMO_LOGIN === 'off') return { error: 'Demo is turned off.' };
-  const [[user]] = await db.query("SELECT id FROM users WHERE email = 'demo@medfam.app'");
-  if (!user) return { error: 'Demo account not found. Run step11.sql first.' };
-  await startSession(user.id);
+  try {
+    await cleanupOldDemos();
+  } catch (e) {
+    console.warn('Demo cleanup skipped:', e.code || e.message);
+  }
+  let userId;
+  try {
+    userId = await createDemoSandbox();
+  } catch (e) {
+    console.error(e);
+    return { error: "Couldn't start the demo. Run step13.sql first." };
+  }
+  await startSession(userId);
   redirect('/');
 }
 

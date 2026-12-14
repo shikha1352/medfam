@@ -44,6 +44,13 @@ async function TodayContent() {
 
   return (
     <div className="space-y-6" lang={lang}>
+      {/* Demo visitors see what a demo is: their own copy, deleted after 24 hours */}
+      {ctx.user.isDemo ? (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-violet-950">
+          <p className="font-semibold">✨ Your private demo</p>
+          <p className="text-sm">Try anything: mark doses, add or delete medicines, scan a prescription. Only you see this copy, and it is deleted after 24 hours. Please don't enter real health information.</p>
+        </div>
+      ) : null}
       <div>
         <p className="text-stone-500">{formatDate(lang, appNow())}</p>
         <h1 className="text-3xl font-bold">{t(lang, 'familyToday')}</h1>

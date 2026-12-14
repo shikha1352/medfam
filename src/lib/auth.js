@@ -74,7 +74,7 @@ export const getUser = cache(async () => {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const [[user]] = await db.query(
-    `SELECT u.id, u.name, u.email
+    `SELECT u.id, u.name, u.email, u.is_demo AS isDemo
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > NOW()`,
     [sha256(token)]
