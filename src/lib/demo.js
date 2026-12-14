@@ -1,5 +1,5 @@
 // PRIVATE DEMO SANDBOXES
-// Every "Try the demo" click gets its OWN fresh demo family (Abba, Ammu, Riya + medicines
+// Every "Try the demo" click gets its OWN fresh demo family (Abba and Ammu + medicines
 // + 7 days of history). Visitors can try everything, but they can never change or delete
 // another visitor's demo. Sandboxes older than 24 hours are deleted automatically.
 import crypto from 'crypto';
@@ -14,18 +14,19 @@ function addDays(key, n) {
   return todayKey(new Date(y, m - 1, d + n));
 }
 
-// Sample family, same as the original demo data
+// Sample family: 2 people, 4 medicines. Small enough to understand at a glance,
+// but it still shows every feature:
+//   Abba  -> low stock (refill alert), 3-times-a-day medicine, penicillin allergy warning
+//   Ammu  -> missed 2 pm insulin pattern (AI insights), a 14-day course with days left
 const MEMBERS = [
   { key: 'abba', name: 'Abba', relation: 'Father', age: 64, allergies: 'penicillin', color: 'teal' },
   { key: 'ammu', name: 'Ammu', relation: 'Mother', age: 58, allergies: null, color: 'purple' },
-  { key: 'riya', name: 'Riya', relation: 'Niece', age: 8, allergies: null, color: 'coral' },
 ];
 const MEDS = [
   { key: 'amlo', member: 'abba', name: 'Amlodipine', strength: '5 mg', form: 'tablet', label: 'after_meal', times: ['08:00'], stock: 4, startAgo: 10, days: null },
   { key: 'met', member: 'abba', name: 'Metformin', strength: '500 mg', form: 'tablet', label: 'after_meal', times: ['08:00', '14:00', '21:00'], stock: 60, startAgo: 10, days: null },
   { key: 'ins', member: 'ammu', name: 'Insulin', strength: '10 units', form: 'injection', label: 'before_meal', times: ['08:00', '14:00'], stock: 40, startAgo: 10, days: null },
-  { key: 'cal', member: 'ammu', name: 'Calcium + D', strength: '500 mg', form: 'tablet', label: 'after_meal', times: ['21:00'], stock: 30, startAgo: 10, days: null },
-  { key: 'amox', member: 'riya', name: 'Amoxicillin syrup', strength: '5 ml', form: 'syrup', label: 'after_meal', times: ['08:00', '20:00'], stock: 20, startAgo: 2, days: 7 },
+  { key: 'ome', member: 'ammu', name: 'Omeprazole', strength: '20 mg', form: 'capsule', label: 'before_meal', times: ['08:00', '20:00'], stock: 18, startAgo: 5, days: 14 },
 ];
 
 async function seedFamily(familyId) {
@@ -49,13 +50,13 @@ async function seedFamily(familyId) {
     const medId = r.insertId;
     await db.query('INSERT INTO medication_times (medication_id, dose_time) VALUES ?', [d.times.map((t) => [medId, t])]);
 
-    // Last 7 days of history (Riya's course started 2 days ago, so less history)
+    // Last 7 days of history (Ammu's Omeprazole course started 5 days ago, so less history)
     for (let i = 1; i <= Math.min(7, d.startAgo); i++) {
       const date = addDays(today, -i);
       d.times.forEach((time, j) => {
         if (d.key === 'ins' && time === '14:00' && i % 3 === 0) return; // Ammu often misses 2 pm insulin
         if ((i + j) % 9 === 0) return; // an occasional miss
-        events.push([medId, date, time, d.key === 'amox' && time === '20:00' && i === 1 ? 'skipped' : 'taken']);
+        events.push([medId, date, time, d.key === 'ome' && time === '20:00' && i === 1 ? 'skipped' : 'taken']);
       });
     }
   }
