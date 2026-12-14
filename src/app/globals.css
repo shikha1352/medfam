@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Bigger base text for older users (18px instead of 16px) */
+html {
+  font-size: 112.5%;
+}
+
+body {
+  /* Noto Sans Bengali / Kalpurush / Nirmala UI render Bangla well on most phones and Windows */
+  font-family: system-ui, "Segoe UI", Roboto, "Noto Sans Bengali", "Nirmala UI", "Kalpurush", sans-serif;
+  line-height: 1.6;
+}
+
+/* Bangla script needs a little more line height to stay readable */
+:lang(bn) body,
+:lang(bn) {
+  line-height: 1.75;
+}
+
+/* Clear keyboard focus ring for every clickable thing (accessibility) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #185fa5;
+  outline-offset: 2px;
+}
+
+/* Respect "reduce motion" in phone/computer settings: no pulsing or spinning */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
