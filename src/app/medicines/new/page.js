@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { getMembers } from '@/lib/queries';
+import { requirePage } from '@/lib/pageAuth';
+import { canEdit } from '@/lib/auth';
 import BackLink from '@/components/BackLink';
 import MedicineForm from '@/components/MedicineForm';
 
@@ -23,8 +25,12 @@ export default function NewMedicinePage({ searchParams }) {
 
 async function FormLoader({ searchParams }) {
   await connection();
+  const ctx = await requirePage();
+  if (!canEdit(ctx.role)) {
+    return <p className="rounded-2xl bg-stone-200 p-4">You have view-only access in this family. Ask the family admin for caregiver access.</p>;
+  }
   const { member } = await searchParams; // in Next.js 15+, searchParams is a Promise
-  const members = await getMembers();
+  const members = await getMembers(ctx.family.id); // only MY family's members
 
   if (members.length === 0) {
     return (

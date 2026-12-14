@@ -19,12 +19,28 @@ function vapidDetails() {
 
 export const pushConfigured = () => vapidDetails() !== null;
 
+// Reminder for a medicine -> only the devices of users who belong to THAT family
+export async function sendToFamily(familyId, payload) {
+  const [subs] = await db.query(
+    `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+       FROM push_subscriptions ps
+       JOIN family_users fu ON fu.user_id = ps.user_id
+      WHERE fu.family_id = ?`,
+    [familyId]
+  );
+  return sendTo(subs, payload);
+}
+
+// Test notification -> only this user's own devices
+export async function sendToUser(userId, payload) {
+  const [subs] = await db.query('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?', [userId]);
+  return sendTo(subs, payload);
+}
+
 // payload: { title, body, url, tag }
-export async function sendToAll(payload) {
+async function sendTo(subs, payload) {
   const vapid = vapidDetails();
   if (!vapid) return { sent: 0, reason: 'VAPID keys missing' };
-
-  const [subs] = await db.query('SELECT id, endpoint, p256dh, auth FROM push_subscriptions');
   let sent = 0;
   await Promise.all(
     subs.map(async (s) => {

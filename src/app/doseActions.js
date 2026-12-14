@@ -1,6 +1,7 @@
 'use server';
 // Server actions for the dose page: mark taken / skipped, and undo.
 import { db } from '@/lib/db';
+import { requireAction } from '@/lib/auth';
 import { todayKey } from '@/lib/doses';
 import { normaliseTime } from '@/lib/pattern';
 
@@ -8,6 +9,9 @@ import { normaliseTime } from '@/lib/pattern';
 // MARK a dose as 'taken' or 'skipped' (today only)
 // ---------------------------------------------------------------
 export async function markDose(medId, time, status) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { error: denied };
   if (!['taken', 'skipped'].includes(status)) return { error: 'Unknown action' };
   const t = normaliseTime(time);
   const id = Number(medId);
@@ -18,11 +22,13 @@ export async function markDose(medId, time, status) {
   const [[med]] = await db.query(
     `SELECT d.id, d.dose, d.stock
        FROM medications d
+       JOIN members m ON m.id = d.member_id
        JOIN medication_times mt ON mt.medication_id = d.id AND mt.dose_time = ?
       WHERE d.id = ?
+        AND m.family_id = ?
         AND d.start_date <= ?
         AND (d.days IS NULL OR ? < DATE_ADD(d.start_date, INTERVAL d.days DAY))`,
-    [t, id, today, today]
+    [t, id, ctx.family.id, today, today]
   );
   if (!med) return { error: 'This dose is not scheduled for today' };
 
@@ -58,14 +64,19 @@ export async function markDose(medId, time, status) {
 // UNDO: delete today's event and give the stock back
 // ---------------------------------------------------------------
 export async function undoDose(eventId) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { error: denied };
   const id = Number(eventId);
   const today = todayKey();
 
   const [[ev]] = await db.query(
     `SELECT e.id, e.status, e.medication_id, d.dose, d.stock
-       FROM dose_events e JOIN medications d ON d.id = e.medication_id
-      WHERE e.id = ? AND e.dose_date = ?`,
-    [id, today]
+       FROM dose_events e
+       JOIN medications d ON d.id = e.medication_id
+       JOIN members m ON m.id = d.member_id
+      WHERE e.id = ? AND e.dose_date = ? AND m.family_id = ?`,
+    [id, today, ctx.family.id]
   );
   if (!ev) return { error: 'Only today\'s doses can be undone' };
 

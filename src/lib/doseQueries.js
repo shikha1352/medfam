@@ -8,7 +8,7 @@ export function timeFromUrl(value) {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-export async function getDose(medId, time) {
+export async function getDose(medId, time, familyId) {
   const today = todayKey();
   const [[row]] = await db.query(
     `SELECT
@@ -23,8 +23,8 @@ export async function getDose(medId, time) {
      JOIN members m     ON m.id = d.member_id
      LEFT JOIN dose_events e
             ON e.medication_id = d.id AND e.dose_date = ? AND e.dose_time = t.dose_time
-     WHERE d.id = ? AND t.dose_time = ?`,
-    [today, today, today, medId, time]
+     WHERE d.id = ? AND t.dose_time = ? AND m.family_id = ?`,
+    [today, today, today, medId, time, familyId]
   );
   if (!row) return null;
   return { ...row, activeToday: Boolean(row.activeToday), status: doseStatus(row.time, row.eventStatus) };

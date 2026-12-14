@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { getMembers } from '@/lib/queries';
+import { requirePage } from '@/lib/pageAuth';
+import { canEdit } from '@/lib/auth';
 import BackLink from '@/components/BackLink';
 import ScanFlow from '@/components/ScanFlow';
 
@@ -22,7 +24,11 @@ export default function ScanPage() {
 
 async function ScanLoader() {
   await connection();
-  const members = await getMembers();
+  const ctx = await requirePage();
+  if (!canEdit(ctx.role)) {
+    return <p className="rounded-2xl bg-stone-200 p-4">You have view-only access in this family. Ask the family admin for caregiver access.</p>;
+  }
+  const members = await getMembers(ctx.family.id);
   if (members.length === 0) {
     return (
       <div className="rounded-2xl bg-sky-50 p-4 text-sky-900">

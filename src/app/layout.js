@@ -36,6 +36,13 @@ export default function RootLayout({ children }) {
             </Link>
             <div className="flex items-center gap-1">
               <Link
+                href="/family"
+                aria-label="Family and account / পরিবার"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-xl hover:bg-sky-50"
+              >
+                <span aria-hidden="true">👪</span>
+              </Link>
+              <Link
                 href="/reminders"
                 aria-label="Reminders / রিমাইন্ডার"
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-xl hover:bg-sky-50"

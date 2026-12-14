@@ -3,11 +3,13 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { getMembers, getTodayDoses, getRefillAlerts } from '@/lib/queries';
-import { summarise } from '@/lib/doses';
+import { summarise, appNow } from '@/lib/doses';
 import { getLang } from '@/lib/lang';
 import { t, formatTime, formatDate } from '@/lib/i18n';
 import { Avatar, StatusPill } from '@/components/ui';
 import AutoRefresh from '@/components/AutoRefresh';
+import { requirePage } from '@/lib/pageAuth';
+import { canEdit } from '@/lib/auth';
 
 export default function TodayPage() {
   return (
@@ -33,7 +35,9 @@ function LoadingSkeleton() {
 
 async function TodayContent() {
   await connection();
-  const [lang, members, doses, refills] = await Promise.all([getLang(), getMembers(), getTodayDoses(), getRefillAlerts()]);
+  const ctx = await requirePage(); // not logged in -> /login ; no family -> /family
+  const fid = ctx.family.id;       // from the SESSION, never from the URL
+  const [lang, members, doses, refills] = await Promise.all([getLang(), getMembers(fid), getTodayDoses(fid), getRefillAlerts(fid)]);
 
   const summaries = summarise(members, doses);
   const urgent = doses.filter((d) => d.status === 'due' || d.status === 'missed');
@@ -41,8 +45,11 @@ async function TodayContent() {
   return (
     <div className="space-y-6" lang={lang}>
       <div>
-        <p className="text-stone-500">{formatDate(lang)}</p>
+        <p className="text-stone-500">{formatDate(lang, appNow())}</p>
         <h1 className="text-3xl font-bold">{t(lang, 'familyToday')}</h1>
+        <Link href="/family" className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-full bg-white px-3 text-sm font-semibold text-sky-800 ring-1 ring-stone-200 hover:bg-sky-50">
+          👪 {ctx.family.name} · {ctx.role}
+        </Link>
       </div>
 
       {/* 1. NEEDS ATTENTION */}
@@ -73,6 +80,12 @@ async function TodayContent() {
       {/* 2. ONE CARD PER FAMILY MEMBER */}
       <section aria-labelledby="family-title" className="space-y-3">
         <h2 id="family-title" className="text-lg font-semibold">{t(lang, 'everyone')}</h2>
+        {members.length === 0 && (
+          <div className="rounded-2xl bg-sky-50 p-4 text-sky-900">
+            <p className="font-semibold">Start your family list</p>
+            <p>Add the people whose medicines you manage, then add their medicines.</p>
+          </div>
+        )}
         {summaries.map(({ member, total, taken, missed, overall, next }) => {
           const pillText =
             overall === 'missed' ? t(lang, 'missedCount', { n: missed })
@@ -118,8 +131,8 @@ async function TodayContent() {
         </section>
       )}
 
-      {/* 4. ACTIONS */}
-      <section className="space-y-3">
+      {/* 4. ACTIONS (hidden for view-only users; the server also refuses them) */}
+      {canEdit(ctx.role) && <section className="space-y-3">
         <Link href="/scan" className="flex min-h-14 items-center justify-center rounded-2xl bg-sky-700 px-4 text-lg font-semibold text-white hover:bg-sky-800">
           📷 {t(lang, 'scan')}
         </Link>
@@ -131,7 +144,7 @@ async function TodayContent() {
             ＋ {t(lang, 'addMember')}
           </Link>
         </div>
-      </section>
+      </section>}
 
       <p className="text-center text-sm text-stone-500">{t(lang, 'disclaimer')}</p>
     </div>

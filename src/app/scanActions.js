@@ -4,6 +4,7 @@
 //   saveScannedMedicines  ONLY the lines the user ticked -> medications + times
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
+import { requireAction } from '@/lib/auth';
 import { todayKey } from '@/lib/doses';
 import { parsePattern, FORMS, LABELS } from '@/lib/pattern';
 import { readPrescription, isDemoMode, MODEL } from '@/lib/ai';
@@ -15,6 +16,9 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 // 1. READ the photo with AI
 // ---------------------------------------------------------------
 export async function scanPrescription(formData) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { error: denied };
   const file = formData.get('photo');
   if (!file || typeof file === 'string' || file.size === 0) return { error: 'Choose a photo first' };
   if (!TYPES.includes(file.type)) return { error: 'Use a JPG, PNG or WEBP photo' };
@@ -48,8 +52,11 @@ export async function scanPrescription(formData) {
 // 2. SAVE the lines the user checked
 // ---------------------------------------------------------------
 export async function saveScannedMedicines({ memberId, items, extractionId, confirmWarnings }) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { error: denied };
   const id = Number(memberId);
-  const [[member]] = await db.query('SELECT id, name, allergies FROM members WHERE id = ?', [id]);
+  const [[member]] = await db.query('SELECT id, name, allergies FROM members WHERE id = ? AND family_id = ?', [id, ctx.family.id]);
   if (!member) return { error: 'Choose who these medicines are for' };
 
   const chosen = (Array.isArray(items) ? items : []).filter((x) => x && x.checked);
@@ -119,7 +126,7 @@ export async function saveScannedMedicines({ memberId, items, extractionId, conf
   // Audit trail: who it was for and how many lines the human approved
   if (extractionId) {
     await db
-      .query('UPDATE ai_extractions SET member_id = ?, saved_count = ? WHERE id = ?', [id, rows.length, Number(extractionId)])
+      .query('UPDATE ai_extractions SET member_id = ?, saved_count = ? WHERE id = ? AND member_id IS NULL', [id, rows.length, Number(extractionId)])
       .catch(() => {});
   }
 

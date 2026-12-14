@@ -4,6 +4,7 @@
 // we validate everything again here, even if the form already checked it.
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
+import { requireAction } from '@/lib/auth';
 import { todayKey } from '@/lib/doses';
 import { normaliseTime, FORMS, LABELS, COLORS } from '@/lib/pattern';
 
@@ -22,6 +23,9 @@ function optionalInt(raw, min, max, label) {
 // ADD FAMILY MEMBER
 // ---------------------------------------------------------------
 export async function createMember(prevState, formData) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { errors: { name: denied } };
   const name = text(formData, 'name');
   const relation = text(formData, 'relation');
   const allergies = text(formData, 'allergies');
@@ -37,8 +41,8 @@ export async function createMember(prevState, formData) {
 
   // "?" placeholders stop SQL injection: values are sent separately from the SQL
   await db.query(
-    'INSERT INTO members (name, relation, age, allergies, color) VALUES (?, ?, ?, ?, ?)',
-    [name, relation || null, age.value, allergies || null, color]
+    'INSERT INTO members (family_id, name, relation, age, allergies, color) VALUES (?, ?, ?, ?, ?, ?)',
+    [ctx.family.id, name, relation || null, age.value, allergies || null, color]
   );
 
   redirect('/'); // back to the Today page
@@ -48,6 +52,9 @@ export async function createMember(prevState, formData) {
 // ADD MEDICINE
 // ---------------------------------------------------------------
 export async function createMedicine(prevState, formData) {
+  // Who is asking, in which family, and may they change things?
+  const { ctx, error: denied } = await requireAction('caregiver');
+  if (denied) return { errors: { form: denied } };
   const memberId = Number(formData.get('memberId'));
   const name = text(formData, 'name');
   const strength = text(formData, 'strength');
@@ -72,7 +79,7 @@ export async function createMedicine(prevState, formData) {
   const stock = optionalInt(text(formData, 'stock'), 0, 10000, 'Stock');
   if (stock.error) errors.stock = stock.error;
 
-  const [[member]] = await db.query('SELECT id, name, allergies FROM members WHERE id = ?', [memberId]);
+  const [[member]] = await db.query('SELECT id, name, allergies FROM members WHERE id = ? AND family_id = ?', [memberId, ctx.family.id]);
   if (!member) errors.memberId = 'Choose who this medicine is for';
 
   if (Object.keys(errors).length > 0) return { errors };

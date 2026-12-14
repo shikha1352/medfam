@@ -8,6 +8,7 @@
 //   - Every answer is labelled "AI-generated" in the app, with "ask your doctor/pharmacist".
 //   - We send the AI as little personal data as possible (no names).
 import { db } from '@/lib/db';
+import { requireAction, memberInFamily } from '@/lib/auth';
 import { askAI, safeParse, isDemoMode, MODEL } from '@/lib/ai';
 import { todayKey } from '@/lib/doses';
 
@@ -38,6 +39,9 @@ const DEMO_INFO = {
 };
 
 export async function explainMedicine(medName, lang = 'en') {
+  // Must be logged in (protects the AI quota)
+  const { error: denied } = await requireAction('viewer');
+  if (denied) return { error: denied };
   lang = lang === 'bn' ? 'bn' : 'en';
   const name = cleanText(medName, 100);
   if (!name) return { error: 'No medicine name' };
@@ -173,6 +177,9 @@ function ruleBasedInsights(facts, lang) {
 
 export async function getAdherenceInsights(memberId, lang = 'en') {
   lang = lang === 'bn' ? 'bn' : 'en';
+  const { ctx, error: denied } = await requireAction('viewer');
+  if (denied) return { insights: [], error: denied };
+  if (!(await memberInFamily(memberId, ctx.family.id))) return { insights: [], empty: true };
   const facts = await buildFacts(Number(memberId));
   if (!facts) return { insights: [], empty: true };
 

@@ -13,6 +13,8 @@ import DeleteButton from '@/components/DeleteButton';
 import RefillForm from '@/components/RefillForm';
 import AiInsights from '@/components/AiInsights';
 import { deleteMedicine, deleteMember } from '@/app/memberActions';
+import { requirePage } from '@/lib/pageAuth';
+import { canEdit, isAdmin } from '@/lib/auth';
 
 export default function MemberPage({ params }) {
   return (
@@ -30,14 +32,19 @@ async function MemberContent({ params }) {
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
   const memberId = Number(id);
+  const ctx = await requirePage();
 
-  const [member, medicines, adherence, allDoses] = await Promise.all([
-    getMember(memberId),
+  // FIRST check the member is in MY family. Someone typing /members/7 for another
+  // family's member just gets "not found" (we don't even say it exists).
+  const member = await getMember(memberId, ctx.family.id);
+  if (!member) notFound();
+
+  const [medicines, adherence, allDoses] = await Promise.all([
     getMemberMedicines(memberId),
     getWeekAdherence(memberId),
-    getTodayDoses(),
+    getTodayDoses(ctx.family.id),
   ]);
-  if (!member) notFound();
+  const edit = canEdit(ctx.role);
   const doses = allDoses.filter((d) => d.memberId === memberId);
 
   return (
@@ -115,7 +122,7 @@ async function MemberContent({ params }) {
               </p>
             )}
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            {edit && <div className="mt-3 flex flex-wrap gap-2">
               <RefillForm medId={m.id} medName={m.name} />
               <DeleteButton
                 action={deleteMedicine}
@@ -123,28 +130,28 @@ async function MemberContent({ params }) {
                 label="Delete"
                 warning={`Delete ${m.name}? Its schedule and dose history will be removed. This can't be undone.`}
               />
-            </div>
+            </div>}
           </Card>
         ))}
       </section>
 
-      {/* ---------- ACTIONS ---------- */}
-      <section className="space-y-3">
+      {/* ---------- ACTIONS (by role; the server checks again) ---------- */}
+      {edit && <section className="space-y-3">
         <Link
           href={`/medicines/new?member=${member.id}`}
           className="flex min-h-14 items-center justify-center rounded-2xl bg-sky-700 text-lg font-semibold text-white hover:bg-sky-800"
         >
           ＋ Add medicine for {member.name}
         </Link>
-        <div className="flex justify-center">
+        {isAdmin(ctx.role) && <div className="flex justify-center">
           <DeleteButton
             action={deleteMember}
             id={member.id}
             label={`Remove ${member.name} from family`}
             warning={`Remove ${member.name}? All their medicines and history will be deleted. This can't be undone.`}
           />
-        </div>
-      </section>
+        </div>}
+      </section>}
     </div>
   );
 }

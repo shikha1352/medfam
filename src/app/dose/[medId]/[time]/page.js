@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getDose, timeFromUrl } from '@/lib/doseQueries';
+import { requirePage } from '@/lib/pageAuth';
+import { canEdit } from '@/lib/auth';
 import { getLang } from '@/lib/lang';
 import { t, formatTime, formatAmount } from '@/lib/i18n';
 import { Avatar, StatusPill } from '@/components/ui';
@@ -26,7 +28,9 @@ async function DoseContent({ params }) {
   const time = timeFromUrl(rawTime);
   if (!time || !/^\d+$/.test(medId)) notFound();
 
-  const [lang, dose] = await Promise.all([getLang(), getDose(Number(medId), time)]);
+  const ctx = await requirePage();
+  // getDose only finds the dose if it belongs to MY family
+  const [lang, dose] = await Promise.all([getLang(), getDose(Number(medId), time, ctx.family.id)]);
   if (!dose) notFound();
 
   const amount = formatAmount(lang, dose.dose, dose.form);
@@ -74,7 +78,7 @@ async function DoseContent({ params }) {
             initialStatus={dose.status}
             initialEventId={dose.eventId}
             initialMarkedAt={dose.markedAt}
-            canMark={dose.activeToday}
+            canMark={dose.activeToday && canEdit(ctx.role)}
             speakText={speakText}
           />
         </div>

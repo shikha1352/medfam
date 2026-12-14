@@ -2,8 +2,15 @@
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// Today's date as '2026-11-25' in the server's local time zone
-export function todayKey(d = new Date()) {
+// The family's clock. Online servers (like Vercel) run on UTC time, 6 hours behind Dhaka.
+// appNow() returns a Date whose hours/minutes/day are Dhaka wall-clock time on ANY server.
+export const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Dhaka';
+export function appNow() {
+  return new Date(new Date().toLocaleString('en-US', { timeZone: APP_TIMEZONE }));
+}
+
+// Today's date as '2026-11-25' in the family's time zone
+export function todayKey(d = appNow()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
@@ -28,7 +35,7 @@ export function prettyTime(hhmm) {
 export const EARLY_MINUTES = 30;
 export const GRACE_MINUTES = 60;
 
-export function doseStatus(time, eventStatus, now = new Date()) {
+export function doseStatus(time, eventStatus, now = appNow()) {
   if (eventStatus) return eventStatus;
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const t = toMinutes(time);

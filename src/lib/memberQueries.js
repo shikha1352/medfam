@@ -7,8 +7,10 @@ function addDays(key, n) {
   return todayKey(new Date(y, m - 1, d + n));
 }
 
-export async function getMember(id) {
-  const [[member]] = await db.query('SELECT id, name, relation, age, allergies, color FROM members WHERE id = ?', [id]);
+// Only returns the member if they are in THIS family. The other functions below are
+// called only after this check has passed.
+export async function getMember(id, familyId) {
+  const [[member]] = await db.query('SELECT id, name, relation, age, allergies, color FROM members WHERE id = ? AND family_id = ?', [id, familyId]);
   return member || null;
 }
 
